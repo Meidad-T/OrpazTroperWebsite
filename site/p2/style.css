@@ -1,0 +1,169 @@
+@import url('https://fonts.googleapis.com/css2?family=Caveat:wght@400..700&family=Gideon+Roman&display=swap');
+
+p {
+    color: #ecb939;
+    font-family: Caveat;
+    font-size: 20px;
+}
+
+h1 {
+    color: #ecb939;
+    font-family: Gideon;
+    font-size: 35px;
+}
+
+h3 {
+    color: #ecb939;
+    font-family: Gideon;
+    font-size: 25px;
+}
+
+ul {
+    color: #ecb939;
+    font-family: arial;
+}
+
+ol {
+    color: #ecb939;
+    font-family: arial;
+}
+
+a {
+    color: #ecb939;
+    font-size: 20px;
+    font-family: Caveat;
+}
+
+a:visited {
+    color: white;
+    font-size: 20px;
+    font-family: Caveat;
+}
+
+a:hover {
+    color: black;
+    font-size: 20px;
+    font-family: Caveat;
+}
+
+body {
+    background-image: url("sweaterbg.jpg");
+    background-size: cover;
+}
+
+table {
+    font-family: arial;
+    border: 2px solid black;
+    max-width: 600px;
+    width: 100%;
+}
+
+th {
+    border: 2px solid;
+    border-collapse: collapse;
+    background: #ecb939;
+}
+
+td {
+    text-align: center;
+    border: 2px solid;
+    border-collapse: collapse;
+    background: white;
+}
+
+#header {
+    background: rgba(55, 46, 41, 0.95);
+    position: relative;
+    max-width: 1000px;
+    width: 90%;
+    text-align: center;
+    margin: auto;
+}
+
+#nav {
+    background: rgba(55, 46, 41, 0.95);
+    position: relative;
+    max-width: 1000px;
+    width: 90%;
+    margin: auto;
+    padding-top: 5px;
+    padding-bottom: 5px;
+    padding-left: 15px;
+    padding-right: 15px;
+    margin-top: 20px;
+}
+
+#section {
+    background: rgba(55, 46, 41, 0.95);
+    position: relative;
+    max-width: 1000px;
+    width: 90%;
+    margin: auto;
+    padding-left: 15px;
+    padding-right: 15px;
+    padding-bottom: 15px;
+}
+
+#footer {
+    background: rgba(55, 46, 41, 0.95);
+    position: relative;
+    max-width: 1000px;
+    width: 90%;
+    margin: auto;
+    padding-right: 15px;
+    padding-left: 15px;
+}
+
+#header img {
+
+    width: 100%;
+}
+
+#section img {
+
+    border-radius: 12px;
+}
+
+#nav li {
+    display: inline;
+    padding-right: 50px;
+    margin: auto;
+    padding: 15px;
+}
+
+#nav ul {
+    text-align: center;
+}
+
+.sidebar {
+float: right;
+max-width: 860px;
+width: 30%;
+height: auto;
+border: none;
+margin-left: auto;
+margin-right: auto;
+}
+
+.sidebar-bottom {
+display: none;
+}
+
+@media screen and (max-width: 800px) {
+
+.sidebar {
+display: none;
+}
+
+.sidebar-bottom {
+display: block;
+position: relative;
+width: 90%;
+height: auto;
+margin-left: auto;
+margin-right: auto;
+margin-bottom: 20px;
+border: none;
+background: none;
+}
+}
