@@ -5,7 +5,19 @@ Static copy of https://troperorpaz.com (WordPress 7.1.5, Silverstorm theme + Col
 - `site/` — the website. Open `site/index.html` directly, or preview with a local server (below).
 - `tools/mirror.py` — re-downloads the live site: `python3 -I tools/mirror.py site.new`
 - `tools/check_links.py` — checks that every local image/CSS/JS/page link exists: `python3 -I tools/check_links.py site`
+- `tools/add_studio.py` — adds the Studio look + settings gear to the 4 main pages (`--remove` takes it out again)
 
+## Studio look (preview)
+A second design you can switch to with the gear button (bottom-right). The choice is saved in the browser.
+`?look=studio` or `?look=classic` on any URL also switches it.
+
+- `site/studio/content.js` — all Studio text/images/links (copied from the WordPress pages; edit here)
+- `site/studio/studio.css` — styling (his palette: charcoal/slate/mist + cyan `#00EFE1`; fonts Italiana + Didact Gothic)
+- `site/studio/studio.js` — renders the pages, gear, animations, lightbox, page transitions
+- `site/studio/boot.js` — applies the saved look before the page paints (no flash)
+
+To remove it entirely: `python3 -I tools/add_studio.py site --remove` and delete `site/studio/`.
+After re-mirroring with `mirror.py`, copy `site/studio/` into the new folder and re-run `add_studio.py`.
 
 ## Preview
 
