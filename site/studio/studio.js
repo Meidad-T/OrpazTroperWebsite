@@ -290,13 +290,16 @@
         const vids = list(P.videos).map((v, i) => {
           const b = "projects.videos." + i;
           const href = v.video || "https://www.youtube.com/watch?v=" + v.youtube;
-          return `<article class="pf-cine pf-rv"${IT(b)}>
-            <div class="pf-cine-frame" data-yt="${esc(v.youtube)}" data-href="${esc(href)}" role="button" tabindex="0" aria-label="Play ${esc(v.title)}">${tape()}${tape("r")}
+          return `<article class="pf-row pf-row-wide"${IT(b)}>
+            <div class="pf-photo pf-video pf-wide pf-rv" data-yt="${esc(v.youtube)}" data-href="${esc(href)}" role="button" tabindex="0" aria-label="Play ${esc(v.title)}">${tape()}
               <div class="pf-vframe wide"><img src="${url(v.poster || "https://i.ytimg.com/vi/" + v.youtube + "/maxresdefault.jpg")}" alt="${esc(v.title)}" loading="lazy"${IMG(b + ".poster")}><span class="pf-play">▶</span></div>
             </div>
-            <div class="pf-cine-text">
-              <div><span class="pf-chip"${E(b + ".tag")}>${esc(v.tag)}</span><span class="pf-kicker" style="margin-top:14px"${E(b + ".kicker")}>${esc(v.kicker)}</span><h3${E(b + ".title")}>${esc(v.title)}</h3></div>
-              <div><div class="pf-body">${paras(v.body, b + ".body")}</div><div class="pf-cta"><button class="pf-btn" type="button" data-yt-play="${esc(v.youtube)}">Play video <b>▶</b></button>${btn({ label: "Watch on YouTube", url: href }, "ghost")}</div></div>
+            <div class="pf-rv" style="--d:120ms">
+              <span class="pf-chip"${E(b + ".tag")}>${esc(v.tag)}</span>
+              <span class="pf-kicker" style="margin-top:16px"${E(b + ".kicker")}>${esc(v.kicker)}</span>
+              <h3${E(b + ".title")}>${esc(v.title)}</h3>
+              <div class="pf-body">${paras(v.body, b + ".body")}</div>
+              <div class="pf-cta"><button class="pf-btn" type="button" data-yt-play="${esc(v.youtube)}">Play video <b>▶</b></button>${btn({ label: "Watch on YouTube", url: href }, "ghost")}</div>
             </div>
           </article>`;
         }).join("");
