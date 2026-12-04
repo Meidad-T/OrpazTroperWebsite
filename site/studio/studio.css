@@ -577,3 +577,71 @@ html[data-pf-motion="off"] #pf .pf-title .brush { clip-path: none; }
 #pf .pf-video.loading .pf-play { animation: none; color: transparent; }
 #pf .pf-video.loading .pf-play::after { content: ""; position: absolute; inset: 26px; border-radius: 50%; border: 3px solid var(--k0); border-right-color: transparent; animation: pf-spin .8s linear infinite; }
 @keyframes pf-spin { to { transform: rotate(360deg); } }
+
+/* ------------------------------------------------------------ edit pencil (both looks) */
+#pf .pf-pencil, .pf-pencil-classic {
+  display: inline-grid; place-items: center; width: 26px; height: 26px; margin-left: 12px; border-radius: 50%; vertical-align: middle;
+  font: 400 14px/1 system-ui, sans-serif; text-decoration: none !important; color: inherit; opacity: .45; box-shadow: inset 0 0 0 1px currentColor; transition: opacity .2s, color .2s, box-shadow .2s;
+}
+#pf .pf-pencil:hover, .pf-pencil-classic:hover { opacity: 1; color: #00EFE1; box-shadow: inset 0 0 0 1px #00EFE1; }
+#pf-settings .pf-editrow { margin-top: 8px; text-decoration: none; color: #EEF1F5; }
+#pf-settings .pf-editrow span { color: #00EFE1; font-size: 16px; }
+
+/* ------------------------------------------------------------ inside the editor preview: no entrance animations */
+html[data-pf-edit] #pf .pf-rv, html[data-pf-edit] #pf .pf-mega .ch { opacity: 1 !important; transform: none !important; filter: none !important; transition: none !important; }
+html[data-pf-edit] #pf .pf-title .brush { clip-path: none !important; transition: none !important; }
+html[data-pf-edit] #pf .pf-mq-track, html[data-pf-edit] #pf .pf-bigname div, html[data-pf-edit] #pf .pf-pol, html[data-pf-edit] #pf .pf-sticker { animation-play-state: paused !important; }
+html[data-pf-edit] #pf .pf-index { display: none; }
+
+/* ------------------------------------------------------------ YouTube frames, both designs (poster on top, player preloaded underneath) */
+[data-yt] { cursor: pointer; }
+[data-yt] .pf-vframe { position: relative; overflow: hidden; border-radius: 3px; background: #000; }
+[data-yt] .pf-vframe.wide { aspect-ratio: 16 / 9; }
+[data-yt] .pf-vframe img { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; object-fit: cover; z-index: 1; transition: opacity .35s; }
+[data-yt] .pf-vframe .pf-yt, [data-yt] .pf-vframe iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; z-index: 0; }
+[data-yt] .pf-play {
+  position: absolute; left: 50%; top: 50%; translate: -50% -50%; z-index: 2; display: grid; place-items: center; width: 92px; height: 92px; border-radius: 50%;
+  background: #00EFE1; color: #0B0B0D; font: 400 30px/1 system-ui, sans-serif; box-shadow: 0 20px 40px -10px #000; animation: pf-ping 2.2s infinite; transition: opacity .35s, scale .3s cubic-bezier(.2, 1.4, .4, 1);
+}
+[data-yt]:hover .pf-play { scale: 1.1; }
+[data-yt].playing { cursor: default; }
+[data-yt].playing .pf-vframe img, [data-yt].playing .pf-play { opacity: 0; pointer-events: none; }
+[data-yt].loading .pf-play { animation: none; color: transparent; }
+[data-yt].loading .pf-play::after { content: ""; position: absolute; inset: 26px; border-radius: 50%; border: 3px solid #0B0B0D; border-right-color: transparent; animation: pf-spin .8s linear infinite; }
+
+/* Studio: cinematic project card (OFFSCRIPT etc.) */
+#pf .pf-cine { max-width: 1140px; margin: 0 auto; }
+#pf .pf-cine + .pf-cine { margin-top: 130px; }
+#pf .pf-cine-frame { position: relative; padding: 12px; border-radius: 8px; background: #0B0B0D; rotate: -.6deg; box-shadow: 0 0 0 1px rgba(174, 189, 216, .14), 0 50px 90px -40px #000, 0 0 90px -30px var(--cy-glow); transition: rotate .5s var(--spring), scale .5s var(--spring); }
+#pf .pf-cine-frame:hover { rotate: 0deg; scale: 1.01; }
+#pf .pf-cine-frame.playing, #pf .pf-cine-frame.playing:hover { rotate: 0deg; scale: 1; }
+#pf .pf-cine-frame .pf-tape { top: -14px; left: 9%; }
+#pf .pf-cine-frame .pf-tape.r { left: auto; right: 9%; }
+#pf .pf-cine-text { display: grid; grid-template-columns: 1fr 1fr; gap: 50px; align-items: start; margin-top: 46px; }
+#pf .pf-cine h3 { margin: 10px 0 0; font: 400 clamp(38px, 4.4vw, 64px)/1.02 var(--fd); text-transform: uppercase; letter-spacing: .02em; }
+#pf .pf-cine .pf-body p { font-size: 18px; }
+
+/* Classic: the same player under "Video Production & Editing Projects" */
+.pf-cvid { width: min(980px, calc(100vw - 48px)); max-width: 100vw; margin: 30px auto 0; text-align: left; } /* explicit width: the Classic column sizes itself to its content */
+.pf-cvid + .pf-cvid { margin-top: 60px; }
+.pf-cvid-frame { position: relative; padding: 10px; border-radius: 6px; background: #111; box-shadow: 0 30px 60px -30px rgba(0, 0, 0, .6); }
+.pf-cvid-text { margin-top: 22px; }
+.pf-cvid-text h3 { margin: 0 0 10px; }
+.pf-cvid-text p { margin: 0 0 .8em; }
+
+@media (max-width: 980px) { #pf .pf-cine-text { grid-template-columns: 1fr; gap: 20px; } }
+@media (max-width: 760px) {
+  [data-yt] .pf-play { width: 66px; height: 66px; font-size: 22px; }
+  [data-yt].loading .pf-play::after { inset: 18px; }
+  #pf .pf-cine-frame { padding: 8px; rotate: 0deg; }
+  .pf-cvid-frame { padding: 6px; }
+}
+
+/* small phones: keep long words inside the screen */
+@media (max-width: 520px) {
+  #pf .pf-hero.small .pf-mega { font-size: min(14.5vw, 64px); }
+  #pf .pf-title { font-size: clamp(34px, 10vw, 46px); }
+  #pf .pf-contact .pf-title { font-size: clamp(34px, 11vw, 46px); }
+  #pf .pf-fcard h3, #pf .pf-ccard h3, #pf .pf-row h3, #pf .pf-research h3, #pf .pf-report h3, #pf .pf-final h3, #pf .pf-cine h3, #pf .pf-job h3 { font-size: clamp(30px, 9vw, 40px); overflow-wrap: anywhere; }
+  #pf .pf-index nav a { padding: 0 12px; letter-spacing: .1em; }
+}

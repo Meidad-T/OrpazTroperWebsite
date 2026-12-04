@@ -22,7 +22,7 @@ for rel, page in PAGES.items():
     html = BLOCK.sub("", open(path, encoding="utf-8").read())
     if not remove:
         p = "../" * rel.count("/")
-        head = (f'\n<!-- studio:head --><script src="{p}studio/boot.js"></script>'
+        head = (f'\n<!-- studio:head --><script src="{p}site-config.js"></script><script src="{p}studio/boot.js"></script>'
                 f'<link rel="stylesheet" href="{p}studio/studio.css"><!-- /studio:head -->\n')
         body = (f'\n<!-- studio:body --><script src="{p}studio/content.js"></script>'
                 f'<script src="{p}studio/studio.js" data-page="{page}"></script><!-- /studio:body -->\n')

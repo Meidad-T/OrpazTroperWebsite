@@ -1,6 +1,7 @@
 // Renders each Studio page in JavaScriptCore with a tiny fake DOM and prints the HTML.
-// Usage: jsc smoke_studio.js -- <page>
+// Usage: jsc smoke_studio.js -- <page> [edit]
 var PAGE = arguments[0];
+if (arguments[1] === "edit") this.PF_EDIT = 1;
 var noop = function () {};
 var globalThis_ = this;
 function El(tag) { this.tagName = tag; this.children = []; this.attrs = {}; this.dataset = {}; this.innerHTML = "";
@@ -33,8 +34,10 @@ var document = {
   querySelector: function () { return new El("stub"); }, querySelectorAll: function () { return []; },
   getElementById: function () { return null; }, addEventListener: noop,
 };
+load("../site/site-config.js");
 load("../site/studio/content.js");
 load("../site/studio/studio.js");
 var root = document.body.children.filter(function (c) { return c.attrs && c.innerHTML && c.id === "pf"; })[0]
   || document.body.children.filter(function (c) { return c.innerHTML.indexOf("pf-nav") > -1; })[0];
+if (arguments[1] === "edit") print("<!--PFJSON " + JSON.stringify(window.PF) + " -->");
 print(root ? root.innerHTML : "NO ROOT RENDERED");

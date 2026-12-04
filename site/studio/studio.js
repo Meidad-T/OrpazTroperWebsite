@@ -1,26 +1,40 @@
 /* Studio look for troperorpaz.com: renders the new design from window.PF (content.js),
-   plus the settings gear that switches between the Classic (WordPress) and Studio looks. */
+   plus the settings gear (Classic <-> Studio) and the pencil that opens the editor.
+   Everything visible comes from content.js, so the editor can change it without code.
+   When window.PF_EDIT is set (inside the editor preview), elements carry data-e / data-item /
+   data-list / data-img / data-sec attributes that admin/agent.js uses for inline editing. */
 (function () {
   "use strict";
   const PF = window.PF;
+  const SITE = window.PF_SITE || { looks: { classic: true, studio: true }, defaultLook: "classic", gear: true, editPencil: true };
+  const LOOKS = SITE.looks || { classic: true, studio: true };
+  const EDIT = !!window.PF_EDIT;
   const D = document, H = D.documentElement;
   const SCRIPT = D.currentScript;
   const ROOT = new URL("../", SCRIPT.src).href; // the site folder, works on a server and from file://
   const PAGE = SCRIPT.dataset.page || "home";
 
   /* ---------------------------------------------------------------- helpers */
-  const url = p => (/^(https?:|mailto:|tel:|#)/.test(p) ? p : ROOT + p);
-  const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const MEDIA = window.PF_MEDIA || {}; // editor preview: new uploads that aren't pushed yet
+  const url = p => MEDIA[p] || (/^(https?:|mailto:|tel:|#|blob:|data:)/.test(p) ? p : ROOT + p);
+  const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const $ = (sel, el = D) => el.querySelector(sel);
   const $$ = (sel, el = D) => Array.from(el.querySelectorAll(sel));
   const store = {
     get(k, d) { try { return localStorage.getItem(k) || d; } catch (e) { return d; } },
     set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
   };
-  const calm = () => H.getAttribute("data-pf-motion") === "off" || matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const calm = () => EDIT || H.getAttribute("data-pf-motion") === "off" || matchMedia("(prefers-reduced-motion: reduce)").matches;
   const ext = u => /^https?:/.test(u) ? ' target="_blank" rel="noopener"' : "";
-  const paras = list => list.map(t => `<p>${esc(t)}</p>`).join("");
   const pad2 = n => String(n).padStart(2, "0");
+  const list = v => Array.isArray(v) ? v : [];
+
+  /* editor annotations (empty strings on the real site) */
+  const E = (p, rerender) => EDIT ? ` data-e="${p}"${rerender ? " data-rerender" : ""}` : "";
+  const IT = p => EDIT ? ` data-item="${p}"` : "";
+  const LS = p => EDIT ? ` data-list="${p}"` : "";
+  const IMG = p => EDIT ? ` data-img="${p}"` : "";
+  const paras = (arr, path) => list(arr).map((t, i) => `<p${E(path + "." + i)}>${esc(t)}</p>`).join("");
 
   /* seeded random + torn paper edge (same idea as the Magic Games art.js, monochrome here) */
   function rng(seed) {
@@ -49,252 +63,311 @@
 
   const BRUSH = '<svg class="brush" viewBox="0 0 200 60" preserveAspectRatio="none" aria-hidden="true"><path d="M6 12 C 46 4, 128 2, 196 9 C 199 22, 197 38, 193 51 C 130 59, 62 57, 4 52 C 1 38, 2 24, 6 12 Z"/></svg>';
   /* "My Skills" + "Skills" -> My <em>Skills</em> with a brush stroke behind the word */
-  function title(text, word, tag = "h2") {
+  function title(text, word, path, tag = "h2") {
+    text = String(text || ""); word = String(word || "");
     const i = word ? text.lastIndexOf(word) : -1;
     const inner = i < 0 ? esc(text) : esc(text.slice(0, i)) + `<em>${BRUSH}<i>${esc(word)}</i></em>` + esc(text.slice(i + word.length));
-    return `<${tag} class="pf-title pf-rv">${inner}</${tag}>`;
+    return `<${tag} class="pf-title pf-rv"${path ? E(path, true) : ""}>${inner}</${tag}>`;
   }
-  const letters = (word, start = 0) => Array.from(word).map((c, i) => `<span class="ch" style="--i:${start + i}">${esc(c)}</span>`).join("");
-  const sec = (cls, inner, id) => `<section class="pf-sec ${cls}"${id ? ` id="${id}"` : ""}>${torn()}<div class="pf-wrap">${inner}</div></section>`;
-  const btn = (l, cls = "") => `<a class="pf-btn ${cls}" href="${esc(url(l.url))}"${l.local ? "" : ext(l.url)}>${esc(l.label)} <b>${l.local || !/^https?:/.test(l.url) ? "→" : "↗"}</b></a>`;
+  const letters = (word, start = 0) => Array.from(String(word || "")).map((c, i) => `<span class="ch" style="--i:${start + i}">${esc(c)}</span>`).join("");
+  const sec = (cls, inner, id, secId) => `<section class="pf-sec ${cls}"${id ? ` id="${id}"` : ""}${EDIT && secId ? ` data-sec="${secId}"` : ""}>${torn()}<div class="pf-wrap">${inner}</div></section>`;
+  /* link button; `path` points at the {label, url} object so its label is editable inline */
+  const btn = (l, cls = "", path = "") => {
+    const local = l.local || !/^https?:/.test(l.url || "");
+    return `<a class="pf-btn ${cls}" href="${esc(url(l.url || "#"))}"${local ? "" : ext(l.url)}><span${path ? E(path + ".label") : ""}>${esc(l.label)}</span> <b>${local ? "→" : "↗"}</b></a>`;
+  };
   const tape = (cls = "") => `<i class="pf-tape ${cls}" aria-hidden="true"></i>`;
+  const T = (obj, key, fallback = "") => (obj && obj[key] != null ? obj[key] : fallback);
 
   /* ---------------------------------------------------------------- shared chrome */
   function nav() {
-    const tabs = PF.pages.map(p => {
-      const short = p.id === "analytics" ? "Analytics" : p.label;
-      return `<a href="${url(p.href)}" data-wipe data-short="${esc(short)}" class="${p.id === PAGE ? "on" : ""}"${p.id === PAGE ? ' aria-current="page"' : ""}><span>${esc(p.label)}</span></a>`;
+    const tabs = PF.pages.map((p, i) => {
+      const short = p.short || (p.id === "analytics" ? "Analytics" : p.label);
+      return `<a href="${url(p.href)}" data-wipe data-short="${esc(short)}" class="${p.id === PAGE ? "on" : ""}"${p.id === PAGE ? ' aria-current="page"' : ""}><span${E("pages." + i + ".label")}>${esc(p.label)}</span></a>`;
     }).join("");
     return `<header class="pf-nav">
-      <a class="pf-logo" href="${url("index.html")}" data-wipe aria-label="${esc(PF.brand)} home"><span class="pf-mono">OT</span><span class="pf-logo-t">${esc(PF.brand)}</span></a>
+      <a class="pf-logo" href="${url("index.html")}" data-wipe aria-label="${esc(PF.brand)} home"><span class="pf-mono">${esc(PF.monogram || initials())}</span><span class="pf-logo-t"${E("brand")}>${esc(PF.brand)}</span></a>
       <nav class="pf-tabs" aria-label="Pages"><i class="pf-ink" aria-hidden="true"></i>${tabs}</nav>
       <a class="pf-btn sm pf-navbtn" href="#contact">Contact</a>
     </header>`;
   }
+  function initials() { return list(PF.name).map(n => String(n).charAt(0)).join("").toUpperCase() || "•"; }
 
-  function heroSmall(eyebrow, word, lead, extra = "") {
+  function heroSmall(t, base, lead, leadPath, extra = "") {
     return `<header class="pf-hero small">
       <div class="pf-hero-bg"></div><div class="pf-hero-shade"></div><div class="pf-glow"></div>
       <div class="pf-wrap pf-hero-inner"><div class="pf-hero-copy">
-        <p class="pf-eyebrow pf-rv">${esc(eyebrow)}</p>
-        <h1 class="pf-mega pf-rv"><span class="ln">${letters(word)}</span></h1>
-        <p class="pf-lead pf-rv" style="--d:300ms">${esc(lead)}</p>${extra}
+        <p class="pf-eyebrow pf-rv"${E(base + ".text.eyebrow")}>${esc(T(t, "eyebrow"))}</p>
+        <h1 class="pf-mega pf-rv"><span class="ln"${E(base + ".text.title", true)}>${letters(T(t, "title"))}</span></h1>
+        <p class="pf-lead pf-rv" style="--d:300ms"${E(leadPath)}>${esc(lead)}</p>${extra}
       </div></div>
     </header>`;
   }
 
   function contactBand() {
+    const C = PF.contact || {};
     const rows = [
-      { b: "Email", v: PF.email, href: "mailto:" + PF.email },
-      { b: "Phone", v: PF.phone, href: "tel:" + PF.phone.replace(/[^\d+]/g, "") },
+      { b: "Email", v: PF.email, href: "mailto:" + PF.email, e: "email" },
+      { b: "Phone", v: PF.phone, href: "tel:" + String(PF.phone || "").replace(/[^\d+]/g, ""), e: "phone" },
       { b: "Instagram", v: "@" + PF.instagram.label, href: PF.instagram.url },
-      { b: "LinkedIn", v: PF.linkedin.label, href: PF.linkedin.url },
-    ];
-    return `<section class="pf-sec pf-light pf-contact-sec" id="contact">${torn()}<div class="pf-wrap">
-      <div class="pf-contact pf-rv">
+      { b: "LinkedIn", v: PF.linkedin.label, href: PF.linkedin.url, e: "linkedin.label" },
+    ].filter(r => r.v && r.v !== "@");
+    return `<section class="pf-sec pf-light pf-contact-sec" id="contact"${EDIT ? ' data-sec="contact"' : ""}>${torn()}<div class="pf-wrap">
+      <div class="pf-contact pf-rv"${IT("contact")}>
         <div>
-          <p class="pf-eyebrow">Say hello</p>
-          ${title("Contact Me", "Me", "h2")}
+          <p class="pf-eyebrow"${E("contact.eyebrow")}>${esc(T(C, "eyebrow", "Say hello"))}</p>
+          ${title(T(C, "title", "Contact Me"), T(C, "highlight", "Me"), "contact.title")}
           <div class="pf-cta">
-            <a class="pf-btn" href="mailto:${esc(PF.email)}">Email me <b>→</b></a>
-            <button class="pf-btn ghost" type="button" data-copy="${esc(PF.email)}">Copy email</button>
+            <a class="pf-btn" href="mailto:${esc(PF.email)}"><span${E("contact.emailButton")}>${esc(T(C, "emailButton", "Email me"))}</span> <b>→</b></a>
+            <button class="pf-btn ghost" type="button" data-copy="${esc(PF.email)}"><span${E("contact.copyButton")}>${esc(T(C, "copyButton", "Copy email"))}</span></button>
           </div>
         </div>
-        <div class="pf-clist">${rows.map(r => `<a href="${esc(r.href)}"${ext(r.href)}><b>${r.b}</b><span>${esc(r.v)}</span><i>↗</i></a>`).join("")}</div>
+        <div class="pf-clist">${rows.map(r => `<a href="${esc(r.href)}"${ext(r.href)}><b>${r.b}</b><span${r.e ? E(r.e) : ""}>${esc(r.v)}</span><i>↗</i></a>`).join("")}</div>
       </div>
     </div></section>`;
   }
 
   function footer() {
-    const name = PF.name.join(" ");
+    const name = list(PF.name).join(" ");
     const big = Array.from({ length: 6 }, () => `<span>${esc(name)}</span>`).join("");
+    const pencil = SITE.editPencil !== false && !EDIT ? `<a class="pf-pencil" href="${url("admin/index.html")}" aria-label="Edit site" title="Edit site">✎</a>` : "";
     return `<footer class="pf-footer">
       <div class="pf-bigname" aria-hidden="true"><div>${big}</div></div>
       <div class="pf-wrap">
         <div class="pf-fcols">
-          <div class="pf-fbrand"><a class="pf-logo" href="${url("index.html")}" data-wipe><span class="pf-mono">OT</span><span class="pf-logo-t">${esc(PF.brand)}</span></a><p>${esc(PF.home.lead)}</p></div>
+          <div class="pf-fbrand"><a class="pf-logo" href="${url("index.html")}" data-wipe><span class="pf-mono">${esc(PF.monogram || initials())}</span><span class="pf-logo-t">${esc(PF.brand)}</span></a><p${E("footerNote")}>${esc(PF.footerNote || "")}</p></div>
           <div><b>Pages</b>${PF.pages.map(p => `<a href="${url(p.href)}" data-wipe>${esc(p.label)}</a>`).join("")}</div>
-          <div><b>Contact</b><a href="mailto:${esc(PF.email)}">${esc(PF.email)}</a><a href="tel:${esc(PF.phone.replace(/[^\d+]/g, ""))}">${esc(PF.phone)}</a></div>
+          <div><b>Contact</b><a href="mailto:${esc(PF.email)}">${esc(PF.email)}</a><a href="tel:${esc(String(PF.phone || "").replace(/[^\d+]/g, ""))}">${esc(PF.phone)}</a></div>
           <div><b>Elsewhere</b><a href="${esc(PF.instagram.url)}" target="_blank" rel="noopener">Instagram</a><a href="${esc(PF.linkedin.url)}" target="_blank" rel="noopener">LinkedIn</a></div>
         </div>
-        <div class="pf-fbottom"><span>© ${new Date().getFullYear()} ${esc(name)} · ${esc(PF.brand)}</span><a class="pf-top" href="#pf-top">Back to top ↑</a></div>
+        <div class="pf-fbottom"><span>© ${new Date().getFullYear()} ${esc(name)} · ${esc(PF.brand)}${pencil}</span><a class="pf-top" href="#pf-top">Back to top ↑</a></div>
       </div>
     </footer>`;
   }
 
-  function marquee() {
-    const a = ["UX/UI", "Website Design", "Videography", "Graphic Design", "Social Media", "Quality Assurance"];
-    const b = ["Texas State University", "Honors College", "Bobcat Marching Band", "Council of Scholars", "Digital Media Innovations"];
+  function marquee(h) {
     const track = (words, rev) => {
-      const one = words.map(w => `<span>${esc(w)}</span><b>✦</b>`).join("");
+      const one = list(words).map(w => `<span>${esc(w)}</span><b>✦</b>`).join("");
       return `<div class="pf-mq-track${rev ? " rev" : ""}">${one}${one}${one}</div>`;
     };
-    return `<div class="pf-marquee" aria-hidden="true"><div class="pf-mq a">${track(a)}</div><div class="pf-mq b">${track(b, true)}</div></div>`;
+    if (!list(h.marqueeTop).length && !list(h.marqueeBottom).length) return "";
+    return `<div class="pf-marquee"${EDIT ? ' data-item="home" data-hint="Banner words: edit in the sidebar"' : ' aria-hidden="true"'}><div class="pf-mq a">${track(h.marqueeTop)}</div><div class="pf-mq b">${track(h.marqueeBottom, true)}</div></div>`;
   }
+
+  /* only the sections listed in <page>.sections are shown, in that order */
+  const sections = (base, defaults, build) => (list(base.sections).length ? base.sections : defaults).map(id => build[id] ? build[id]() : "").join("");
 
   /* ---------------------------------------------------------------- pages */
   function pageHome() {
-    const h = PF.home;
-    const pols = h.photos.map((p, i) => `<figure class="pf-pol" data-i="${i}" style="--fdl:${-i * 1.7}s">${i === 0 ? tape() : ""}<img src="${url(p.src)}" alt="${esc(p.cap)}" ${i ? 'loading="lazy"' : ""}><figcaption>${esc(p.cap)}</figcaption></figure>`).join("");
-    const stats = h.stats.map((s, i) => `<div class="pf-stat pf-rv" style="--d:${i * 120}ms"><span class="n" data-count="${s.value}" data-dec="${s.decimals || 0}" data-suffix="${esc(s.suffix || "")}">${s.value.toFixed(s.decimals || 0)}${esc(s.suffix || "")}</span><span class="l">${esc(s.label)}</span></div>`).join("");
-    const stickers = h.aboutPhotos.map((p, i) => `<figure class="pf-sticker s${i}" data-lb="about" data-i="${i}">${tape(i === 1 ? "r" : "")}<img src="${url(p.src)}" alt="${esc(p.cap)}" loading="lazy"><figcaption>${esc(p.cap)}</figcaption></figure>`).join("");
-    const cards = h.skills.map((s, i) => `<article class="pf-card pf-rv" style="--d:${(i % 3) * 110}ms"><span class="pf-num">${pad2(i + 1)}</span><h3>${esc(s.title)}</h3><p>${esc(s.text)}</p></article>`).join("");
-    const jobs = h.jobs.map((j, i) => `
-      <article class="pf-job${i % 2 ? " flip" : ""}">
-        <figure class="pf-photo pf-rv">${tape()}<img src="${url(j.img)}" alt="${esc(j.title)}" loading="lazy"></figure>
-        <div class="pf-rv" style="--d:120ms">
-          <span class="pf-chip">${esc(j.when)}</span>
-          <h3>${esc(j.title)}</h3>
-          <p class="pf-job-intro">${esc(j.intro)}</p>
-        </div>
-        <div class="pf-points">${j.points.map((p, k) => `<div class="pf-point pf-rv" style="--d:${k * 90}ms"><h4>${esc(p.title)}</h4><p>${esc(p.text)}</p></div>`).join("")}</div>
-      </article>`).join("");
+    const h = PF.home, t = h.text || {};
+    const pols = list(h.photos).map((p, i) => `<figure class="pf-pol" data-i="${i}" style="--fdl:${-i * 1.7}s"${IT("home.photos." + i)}>${i === 0 ? tape() : ""}<img src="${url(p.src)}" alt="${esc(p.cap)}"${IMG("home.photos." + i + ".src")} ${i ? 'loading="lazy"' : ""}><figcaption${E("home.photos." + i + ".cap")}>${esc(p.cap)}</figcaption></figure>`).join("");
+
+    const build = {
+      stats: () => {
+        const stats = list(h.stats).map((s, i) => `<div class="pf-stat pf-rv" style="--d:${i * 120}ms"${IT("home.stats." + i)}><span class="n" data-count="${+s.value || 0}" data-dec="${s.decimals || 0}" data-suffix="${esc(s.suffix || "")}">${(+s.value || 0).toFixed(s.decimals || 0)}${esc(s.suffix || "")}</span><span class="l"${E("home.stats." + i + ".label")}>${esc(s.label)}</span></div>`).join("");
+        return `<section class="pf-sec pf-dark pf-stats-sec" id="pf-start"${EDIT ? ' data-sec="stats"' : ""}>${torn()}<div class="pf-wrap"><div class="pf-stats"${LS("home.stats")}>${stats}</div></div></section>`;
+      },
+      about: () => {
+        const stickers = list(h.aboutPhotos).slice(0, 3).map((p, i) => `<figure class="pf-sticker s${i}" data-lb="about" data-i="${i}"${IT("home.aboutPhotos." + i)}>${tape(i === 1 ? "r" : "")}<img src="${url(p.src)}" alt="${esc(p.cap)}" loading="lazy"${IMG("home.aboutPhotos." + i + ".src")}><figcaption${E("home.aboutPhotos." + i + ".cap")}>${esc(p.cap)}</figcaption></figure>`).join("");
+        return sec("pf-light", `<div class="pf-about">
+          <div class="pf-about-copy"><p class="pf-eyebrow pf-rv"${E("home.text.aboutEyebrow")}>${esc(t.aboutEyebrow)}</p>${title(t.aboutTitle, t.aboutHighlight, "home.text.aboutTitle")}<div class="pf-body pf-rv">${paras(h.about, "home.about")}</div></div>
+          <div class="pf-collage pf-rv" style="--d:200ms"${LS("home.aboutPhotos")}>${stickers}</div>
+        </div>`, "", "about");
+      },
+      skills: () => {
+        const cards = list(h.skills).map((s, i) => `<article class="pf-card pf-rv" style="--d:${(i % 3) * 110}ms"${IT("home.skills." + i)}><span class="pf-num">${pad2(i + 1)}</span><h3${E("home.skills." + i + ".title")}>${esc(s.title)}</h3><p${E("home.skills." + i + ".text")}>${esc(s.text)}</p></article>`).join("");
+        return sec("pf-char", `<p class="pf-eyebrow pf-rv"${E("home.text.skillsEyebrow")}>${esc(t.skillsEyebrow)}</p>${title(t.skillsTitle, t.skillsHighlight, "home.text.skillsTitle")}<p class="pf-sub pf-rv"${E("home.skillsIntro")}>${esc(h.skillsIntro)}</p><div class="pf-cards"${LS("home.skills")}>${cards}</div>`, "", "skills");
+      },
+      jobs: () => {
+        const jobs = list(h.jobs).map((j, i) => `
+          <article class="pf-job${i % 2 ? " flip" : ""}"${IT("home.jobs." + i)}>
+            <figure class="pf-photo pf-rv">${tape()}<img src="${url(j.img)}" alt="${esc(j.title)}" loading="lazy"${IMG("home.jobs." + i + ".img")}></figure>
+            <div class="pf-rv" style="--d:120ms">
+              <span class="pf-chip"${E("home.jobs." + i + ".when")}>${esc(j.when)}</span>
+              <h3${E("home.jobs." + i + ".title")}>${esc(j.title)}</h3>
+              <p class="pf-job-intro"${E("home.jobs." + i + ".intro")}>${esc(j.intro)}</p>
+            </div>
+            <div class="pf-points"${LS("home.jobs." + i + ".points")}>${list(j.points).map((p, k) => `<div class="pf-point pf-rv" style="--d:${k * 90}ms"${IT("home.jobs." + i + ".points." + k)}><h4${E("home.jobs." + i + ".points." + k + ".title")}>${esc(p.title)}</h4><p${E("home.jobs." + i + ".points." + k + ".text")}>${esc(p.text)}</p></div>`).join("")}</div>
+          </article>`).join("");
+        return sec("pf-dark", `<p class="pf-eyebrow pf-rv"${E("home.text.jobsEyebrow")}>${esc(t.jobsEyebrow)}</p>${title(t.jobsTitle, t.jobsHighlight, "home.text.jobsTitle")}<div style="height:50px"></div><div${LS("home.jobs")}>${jobs}</div>`, "", "jobs");
+      },
+      contact: contactBand,
+    };
 
     return `
-      <header class="pf-hero home">
+      <header class="pf-hero home"${EDIT ? ' data-item="home"' : ""}>
         <div class="pf-hero-bg"></div><div class="pf-hero-shade"></div><div class="pf-glow"></div>
         <div class="pf-wrap pf-hero-inner">
           <div class="pf-hero-copy">
-            <p class="pf-eyebrow pf-rv">${esc(h.eyebrow)}</p>
-            <h1 class="pf-mega pf-rv" aria-label="${esc(PF.name.join(" "))}"><span class="ln">${letters(PF.name[0])}</span><span class="ln two">${letters(PF.name[1], PF.name[0].length)}</span></h1>
-            <p class="pf-tagline pf-rv" style="--d:700ms">${esc(PF.brand)}</p>
-            <p class="pf-lead pf-rv" style="--d:850ms">${esc(h.lead)}</p>
+            <p class="pf-eyebrow pf-rv"${E("home.eyebrow")}>${esc(h.eyebrow)}</p>
+            <h1 class="pf-mega pf-rv" aria-label="${esc(list(PF.name).join(" "))}"><span class="ln"${E("name.0", true)}>${letters(PF.name[0])}</span><span class="ln two"${E("name.1", true)}>${letters(PF.name[1], String(PF.name[0] || "").length)}</span></h1>
+            <p class="pf-tagline pf-rv" style="--d:700ms"${E("brand")}>${esc(PF.brand)}</p>
+            <p class="pf-lead pf-rv" style="--d:850ms"${E("home.lead")}>${esc(h.lead)}</p>
             <div class="pf-cta pf-rv" style="--d:1000ms">
-              <a class="pf-btn" href="${url("projects/index.html")}" data-wipe>View projects <b>→</b></a>
-              <a class="pf-btn ghost" href="${url("resume/index.html")}" data-wipe>Resume</a>
+              <a class="pf-btn" href="${url("projects/index.html")}" data-wipe><span${E("home.text.primaryButton")}>${esc(t.primaryButton)}</span> <b>→</b></a>
+              <a class="pf-btn ghost" href="${url("resume/index.html")}" data-wipe><span${E("home.text.secondaryButton")}>${esc(t.secondaryButton)}</span></a>
             </div>
           </div>
           <div class="pf-hero-art pf-rv" style="--d:400ms">
-            <div class="pf-stack" role="button" tabindex="0" aria-label="Shuffle photos">${pols}<div class="pf-stack-shadow"></div></div>
-            <p class="pf-hint">Click to shuffle</p>
+            <div class="pf-stack" role="button" tabindex="0" aria-label="Shuffle photos"${LS("home.photos")}>${pols}<div class="pf-stack-shadow"></div></div>
+            <p class="pf-hint"${E("home.text.shuffleHint")}>${esc(t.shuffleHint)}</p>
           </div>
         </div>
         <a class="pf-scroll" href="#pf-start">Scroll<i></i></a>
       </header>
-      ${marquee()}
-      <section class="pf-sec pf-dark pf-stats-sec" id="pf-start">${torn()}<div class="pf-wrap"><div class="pf-stats">${stats}</div></div></section>
-      ${sec("pf-light", `<div class="pf-about">
-          <div class="pf-about-copy"><p class="pf-eyebrow pf-rv">Who I am</p>${title("About Me", "Me")}<div class="pf-body pf-rv">${paras(h.about)}</div></div>
-          <div class="pf-collage pf-rv" style="--d:200ms">${stickers}</div>
-        </div>`)}
-      ${sec("pf-char", `<p class="pf-eyebrow pf-rv">What I do</p>${title("My Skills", "Skills")}<p class="pf-sub pf-rv">${esc(h.skillsIntro)}</p><div class="pf-cards">${cards}</div>`)}
-      ${sec("pf-dark", `<p class="pf-eyebrow pf-rv">Experience</p>${title("Past Employments", "Employments")}<div style="height:50px"></div>${jobs}`)}
-      ${contactBand()}`;
+      ${marquee(h)}
+      ${sections(h, ["stats", "about", "skills", "jobs", "contact"], build)}`;
   }
 
   function pageProjects() {
-    const P = PF.projects;
-    const index = `<div class="pf-index"><nav aria-label="Sections">
-      <a href="#featured">Featured</a><a href="#coursework">Coursework</a><a href="#txst">TXST Projects</a><a href="#media-design">Media Design</a>
-    </nav></div>`;
-    const more = (body, light) => body.length > 1
-      ? `<div class="pf-body"><p>${esc(body[0])}</p></div><details class="pf-more"><summary>Read more</summary><div class="pf-body">${paras(body.slice(1))}</div></details>`
-      : `<div class="pf-body">${paras(body)}</div>`;
+    const P = PF.projects, t = P.text || {};
+    const more = (body, path) => list(body).length > 1
+      ? `<div class="pf-body"><p${E(path + ".0")}>${esc(body[0])}</p></div><details class="pf-more"${EDIT ? " open" : ""}><summary>Read more</summary><div class="pf-body">${list(body).slice(1).map((p, i) => `<p${E(path + "." + (i + 1))}>${esc(p)}</p>`).join("")}</div></details>`
+      : `<div class="pf-body">${paras(body, path)}</div>`;
 
-    const featured = P.featured.map((f, i) => `
-      <article class="pf-fcard pf-rv${f.accent ? " pf-accent" : ""}" style="--d:${i * 140}ms${f.accent ? ";--acc:" + f.accent : ""}">
-        <div class="pf-fhead"><span class="pf-num">${pad2(i + 1)}</span><span class="pf-chip${f.badge === "Work in progress" ? " live" : ""}">${esc(f.badge)}</span></div>
-        <span class="pf-kicker">${esc(f.kicker)}</span>
-        <h3>${esc(f.title)}</h3>
-        <div class="pf-cta" style="margin:0 0 26px">${f.links.map(l => btn(l)).join("")}</div>
-        ${more(f.body)}
-      </article>`).join("");
-
-    const course = P.coursework.map((c, i) => `
-      <article class="pf-ccard pf-rv" style="--d:${i * 140}ms">${tape(i ? "r" : "")}
-        <span class="pf-kicker">${esc(c.kicker)}</span>
-        <h3>${esc(c.title)}</h3>
-        <div class="pf-cta">${c.links.map((l, k) => btn(l, k ? "ghost" : "")).join("")}</div>
-        ${more(c.body)}
-      </article>`).join("");
-
-    const alumni = P.alumni.map((a, i) => {
-      const media = a.youtube
-        ? `<div class="pf-photo pf-video pf-rv" data-yt="${esc(a.youtube)}" data-href="${esc(a.video)}" role="button" tabindex="0" aria-label="Play ${esc(a.title)} video">${tape()}<div class="pf-vframe"><img src="${url(a.img)}" alt="${esc(a.title)}" loading="lazy"><span class="pf-play">▶</span></div></div>`
-        : `<figure class="pf-photo pf-rv" data-lb="alumni" data-i="${i}" style="cursor:zoom-in">${tape()}<img src="${url(a.img)}" alt="${esc(a.title)}" loading="lazy"><span class="pf-zoom">⤢</span></figure>`;
-      return `<article class="pf-row ${a.side === "right" ? "right" : ""}">
-        ${media}
-        <div class="pf-rv" style="--d:120ms"><span class="pf-chip">${esc(a.tag)}</span><h3>${esc(a.title)}</h3>${more(a.body)}${a.youtube ? `<div class="pf-cta"><button class="pf-btn" type="button" data-yt-play>Play video <b>▶</b></button>${btn({ label: "Open on YouTube", url: a.video }, "ghost")}</div>` : ""}</div>
-      </article>`;
-    }).join("");
-
-    const r = P.research;
-    const research = `<article class="pf-research">
-      <div class="pf-rv"><span class="pf-kicker">${esc(r.kicker)}</span><h3>${esc(r.title)}</h3>${more(r.body)}</div>
-      <a class="pf-doc pf-rv" style="--d:150ms" href="${esc(r.links[0].url)}" target="_blank" rel="noopener"><small>Research · Truth Bomber</small><big>PDF</big><span>Open report <i>↗</i></span></a>
-    </article>`;
-
-    const designs = P.designs.map((d, i) => `
-      <article class="pf-design pf-rv" style="--d:${(i % 3) * 110}ms">
-        <button class="pf-design-img" type="button" data-lb="design" data-i="${i}" aria-label="View ${esc(d.title)}"><img src="${url(d.thumb)}" alt="${esc(d.images[0].cap)}" loading="lazy"><span class="pf-chip">${d.images.length > 1 ? `View ${d.images.length} images` : "View full size"}</span></button>
-        <div class="pf-design-body">
-          <span class="pf-tools">${esc(d.tools)}</span>
-          <h3>${esc(d.title)}</h3>
-          <p>${esc(d.text)}</p>
-          ${d.process ? `<p class="pf-process"><b>Design process.</b> ${esc(d.process)}</p>` : ""}
-          ${d.note ? `<p class="pf-note">${esc(d.note)}</p>` : ""}
-        </div>
-      </article>`).join("");
-
+    const build = {
+      featured: () => {
+        const cards = list(P.featured).map((f, i) => {
+          const b = "projects.featured." + i;
+          return `<article class="pf-fcard pf-rv${f.accent ? " pf-accent" : ""}" style="--d:${i * 140}ms${f.accent ? ";--acc:" + esc(f.accent) : ""}"${IT(b)}>
+            <div class="pf-fhead"><span class="pf-num">${pad2(i + 1)}</span>${f.badge ? `<span class="pf-chip${/progress/i.test(f.badge) ? " live" : ""}"${E(b + ".badge")}>${esc(f.badge)}</span>` : ""}</div>
+            <span class="pf-kicker"${E(b + ".kicker")}>${esc(f.kicker)}</span>
+            <h3${E(b + ".title")}>${esc(f.title)}</h3>
+            <div class="pf-cta" style="margin:0 0 26px">${list(f.links).map((l, k) => btn(l, "", b + ".links." + k)).join("")}</div>
+            ${more(f.body, b + ".body")}
+          </article>`;
+        }).join("");
+        return sec("pf-dark", `<p class="pf-eyebrow pf-rv"${E("projects.text.featuredEyebrow")}>${esc(t.featuredEyebrow)}</p>${title(t.featuredTitle, t.featuredHighlight, "projects.text.featuredTitle")}<div style="height:40px"></div><div class="pf-feat"${LS("projects.featured")}>${cards}</div>`, "featured", "featured");
+      },
+      coursework: () => {
+        const cards = list(P.coursework).map((c, i) => {
+          const b = "projects.coursework." + i;
+          return `<article class="pf-ccard pf-rv" style="--d:${i * 140}ms"${IT(b)}>${tape(i % 2 ? "r" : "")}
+            <span class="pf-kicker"${E(b + ".kicker")}>${esc(c.kicker)}</span>
+            <h3${E(b + ".title")}>${esc(c.title)}</h3>
+            <div class="pf-cta">${list(c.links).map((l, k) => btn(l, k ? "ghost" : "", b + ".links." + k)).join("")}</div>
+            ${more(c.body, b + ".body")}
+          </article>`;
+        }).join("");
+        return sec("pf-light", `<p class="pf-eyebrow pf-rv"${E("projects.text.courseworkEyebrow")}>${esc(t.courseworkEyebrow)}</p>${title(t.courseworkTitle, t.courseworkHighlight, "projects.text.courseworkTitle")}<div style="height:40px"></div><div class="pf-course"${LS("projects.coursework")}>${cards}</div>`, "coursework", "coursework");
+      },
+      txst: () => {
+        const alumni = list(P.alumni).map((a, i) => {
+          const b = "projects.alumni." + i;
+          const media = a.youtube
+            ? `<div class="pf-photo pf-video pf-rv" data-yt="${esc(a.youtube)}" data-href="${esc(a.video || "https://youtube.com/watch?v=" + a.youtube)}" role="button" tabindex="0" aria-label="Play ${esc(a.title)} video">${tape()}<div class="pf-vframe"><img src="${url(a.img)}" alt="${esc(a.title)}" loading="lazy"${IMG(b + ".img")}><span class="pf-play">▶</span></div></div>`
+            : `<figure class="pf-photo pf-rv" data-lb="alumni" data-i="${i}" style="cursor:zoom-in">${tape()}<img src="${url(a.img)}" alt="${esc(a.title)}" loading="lazy"${IMG(b + ".img")}><span class="pf-zoom">⤢</span></figure>`;
+          return `<article class="pf-row ${a.side === "right" ? "right" : ""}"${IT(b)}>
+            ${media}
+            <div class="pf-rv" style="--d:120ms"><span class="pf-chip"${E(b + ".tag")}>${esc(a.tag)}</span><h3${E(b + ".title")}>${esc(a.title)}</h3>${more(a.body, b + ".body")}${a.youtube ? `<div class="pf-cta"><button class="pf-btn" type="button" data-yt-play="${esc(a.youtube)}">Play video <b>▶</b></button>${btn({ label: "Open on YouTube", url: a.video || "https://youtube.com/watch?v=" + a.youtube }, "ghost")}</div>` : ""}</div>
+          </article>`;
+        }).join("");
+        const r = P.research;
+        const research = r ? `<article class="pf-research"${IT("projects.research")}>
+          <div class="pf-rv"><span class="pf-kicker"${E("projects.research.kicker")}>${esc(r.kicker)}</span><h3${E("projects.research.title")}>${esc(r.title)}</h3>${more(r.body, "projects.research.body")}</div>
+          ${list(r.links).length ? `<a class="pf-doc pf-rv" style="--d:150ms" href="${esc(url(r.links[0].url))}" target="_blank" rel="noopener"><small${E("projects.research.docLabel")}>${esc(r.docLabel || "Research")}</small><big>PDF</big><span><em style="font-style:normal"${E("projects.research.docButton")}>${esc(r.docButton || "Open report")}</em> <i>↗</i></span></a>` : ""}
+        </article>` : "";
+        return sec("pf-char", `<p class="pf-eyebrow pf-rv"${E("projects.text.txstEyebrow")}>${esc(t.txstEyebrow)}</p>${title(t.txstTitle, t.txstHighlight, "projects.text.txstTitle")}<div style="height:60px"></div><div${LS("projects.alumni")}>${alumni}</div>${research}`, "txst", "txst");
+      },
+      "media-design": () => {
+        const designs = list(P.designs).map((d, i) => {
+          const b = "projects.designs." + i, imgs = list(d.images);
+          return `<article class="pf-design pf-rv" style="--d:${(i % 3) * 110}ms"${IT(b)}>
+            <button class="pf-design-img" type="button" data-lb="design" data-i="${i}" aria-label="View ${esc(d.title)}"><img src="${url(d.thumb || (imgs[0] && imgs[0].src) || "")}" alt="${esc(imgs[0] ? imgs[0].cap : d.title)}" loading="lazy"${IMG(b + ".thumb")}><span class="pf-chip">${imgs.length > 1 ? `View ${imgs.length} images` : "View full size"}</span></button>
+            <div class="pf-design-body">
+              <span class="pf-tools"${E(b + ".tools")}>${esc(d.tools)}</span>
+              <h3${E(b + ".title")}>${esc(d.title)}</h3>
+              <p${E(b + ".text")}>${esc(d.text)}</p>
+              ${d.process ? `<p class="pf-process"><b>Design process.</b> <span${E(b + ".process")}>${esc(d.process)}</span></p>` : ""}
+              ${d.note ? `<p class="pf-note"${E(b + ".note")}>${esc(d.note)}</p>` : ""}
+            </div>
+          </article>`;
+        }).join("");
+        const refl = list(P.reflection).length ? `<div class="pf-reflect pf-light pf-rv"${IT("projects")}>${tape()}<span class="pf-kicker"${E("projects.text.reflectionKicker")}>${esc(t.reflectionKicker)}</span><h3${E("projects.text.reflectionTitle")}>${esc(t.reflectionTitle)}</h3>${more(P.reflection, "projects.reflection")}</div>` : "";
+        return sec("pf-dark", `<p class="pf-eyebrow pf-rv"${E("projects.text.designEyebrow")}>${esc(t.designEyebrow)}</p>${title(t.designTitle, t.designHighlight, "projects.text.designTitle")}${refl}<div class="pf-designs"${LS("projects.designs")}>${designs}</div>`, "media-design", "media-design");
+      },
+      video: () => {
+        const vids = list(P.videos).map((v, i) => {
+          const b = "projects.videos." + i;
+          const href = v.video || "https://www.youtube.com/watch?v=" + v.youtube;
+          return `<article class="pf-cine pf-rv"${IT(b)}>
+            <div class="pf-cine-frame" data-yt="${esc(v.youtube)}" data-href="${esc(href)}" role="button" tabindex="0" aria-label="Play ${esc(v.title)}">${tape()}${tape("r")}
+              <div class="pf-vframe wide"><img src="${url(v.poster || "https://i.ytimg.com/vi/" + v.youtube + "/maxresdefault.jpg")}" alt="${esc(v.title)}" loading="lazy"${IMG(b + ".poster")}><span class="pf-play">▶</span></div>
+            </div>
+            <div class="pf-cine-text">
+              <div><span class="pf-chip"${E(b + ".tag")}>${esc(v.tag)}</span><span class="pf-kicker" style="margin-top:14px"${E(b + ".kicker")}>${esc(v.kicker)}</span><h3${E(b + ".title")}>${esc(v.title)}</h3></div>
+              <div><div class="pf-body">${paras(v.body, b + ".body")}</div><div class="pf-cta"><button class="pf-btn" type="button" data-yt-play="${esc(v.youtube)}">Play video <b>▶</b></button>${btn({ label: "Watch on YouTube", url: href }, "ghost")}</div></div>
+            </div>
+          </article>`;
+        }).join("");
+        return sec("pf-char", `<p class="pf-eyebrow pf-rv"${E("projects.text.videoEyebrow")}>${esc(t.videoEyebrow)}</p>${title(t.videoTitle, t.videoHighlight, "projects.text.videoTitle")}<div style="height:50px"></div><div${LS("projects.videos")}>${vids}</div>`, "video", "video");
+      },
+      contact: contactBand,
+    };
+    const order = list(P.sections).length ? P.sections : ["featured", "coursework", "txst", "media-design", "video", "contact"];
+    const NAMES = { featured: "Featured", coursework: "Coursework", txst: "TXST Projects", "media-design": "Media Design", video: "Video" };
+    const chips = order.filter(id => NAMES[id]).map(id => `<a href="#${id}">${NAMES[id]}</a>`).join("");
     return `
-      ${heroSmall("Selected work", "Projects", P.lead)}
-      ${index}
-      ${sec("pf-dark", `<p class="pf-eyebrow pf-rv">Original builds</p>${title("Featured Work", "Work")}<div style="height:40px"></div><div class="pf-feat">${featured}</div>`, "featured")}
-      ${sec("pf-light", `<p class="pf-eyebrow pf-rv">Class projects</p>${title("Coursework", "")}<div style="height:40px"></div><div class="pf-course">${course}</div>`, "coursework")}
-      ${sec("pf-char", `<p class="pf-eyebrow pf-rv">Client work · Advanced Social Media</p>${title("Additional Recent TXST Projects", "Projects")}<div style="height:60px"></div>${alumni}${research}`, "txst")}
-      ${sec("pf-dark", `<p class="pf-eyebrow pf-rv">Media Design</p>${title("Media Design Projects", "Projects")}
-          <div class="pf-reflect pf-light pf-rv">${tape()}<span class="pf-kicker">Looking back</span><h3>Semester Reflection</h3>${more(P.reflection)}</div>
-          <div class="pf-designs">${designs}</div>`, "media-design")}
-      ${contactBand()}`;
+      ${heroSmall(t, "projects", P.lead, "projects.lead")}
+      ${chips ? `<div class="pf-index"><nav aria-label="Sections">${chips}</nav></div>` : ""}
+      ${sections(P, order, build)}`;
   }
 
   function pageResume() {
-    const R = PF.resume;
-    return `
-      ${heroSmall("Curriculum vitae", "Resume", R.lead)}
-      ${sec("pf-light", `<div class="pf-resume">
-          <a class="pf-sheet pf-rv" href="${url(R.full)}" data-lb="resume" data-i="0">${tape()}<img src="${url(R.img)}" alt="Orpaz Troper resume"></a>
-          <aside class="pf-side pf-rv" style="--d:150ms">
-            <span class="pf-kicker">Download Resume</span>
-            <h3>${esc(PF.name.join(" "))}</h3>
-            <p class="pf-updated">${esc(R.updated)}</p>
+    const R = PF.resume, t = R.text || {};
+    const build = {
+      sheet: () => sec("pf-light", `<div class="pf-resume">
+          <a class="pf-sheet pf-rv" href="${url(R.full || R.img)}" data-lb="resume" data-i="0"${IT("resume")}>${tape()}<img src="${url(R.img)}" alt="${esc(list(PF.name).join(" "))} resume"${IMG("resume.img")}></a>
+          <aside class="pf-side pf-rv" style="--d:150ms"${IT("resume")}>
+            <span class="pf-kicker"${E("resume.text.kicker")}>${esc(t.kicker)}</span>
+            <h3>${esc(list(PF.name).join(" "))}</h3>
+            <p class="pf-updated"${E("resume.updated")}>${esc(R.updated)}</p>
             <div class="pf-cta">
-              <a class="pf-btn" href="${esc(R.pdf)}" target="_blank" rel="noopener">Download <b>↓</b></a>
-              <a class="pf-btn ghost" href="${url("projects/index.html")}" data-wipe>See projects <b>→</b></a>
+              <a class="pf-btn" href="${esc(url(R.pdf || R.full || R.img))}" target="_blank" rel="noopener"><span${E("resume.text.downloadButton")}>${esc(t.downloadButton)}</span> <b>↓</b></a>
+              <a class="pf-btn ghost" href="${url("projects/index.html")}" data-wipe><span${E("resume.text.projectsButton")}>${esc(t.projectsButton)}</span> <b>→</b></a>
             </div>
           </aside>
-        </div>`)}
-      ${contactBand()}`;
+        </div>`, "", "sheet"),
+      contact: contactBand,
+    };
+    return `${heroSmall(t, "resume", R.lead, "resume.lead")}${sections(R, ["sheet", "contact"], build)}`;
   }
 
   function pageAnalytics() {
-    const A = PF.analytics;
-    const reports = A.reports.map((r, i) => `
-      <article class="pf-report${i % 2 ? " flip" : ""}">
-        <div class="pf-fan pf-rv" data-lb="report" data-i="${i}" role="button" tabindex="0" aria-label="View ${esc(r.title)} pages">${r.pages.map(p => `<img src="${url(p)}" alt="${esc(r.title)} page" loading="lazy">`).join("")}</div>
-        <div class="pf-rv" style="--d:120ms">
-          <span class="pf-rnum">${pad2(i + 1)}</span>
-          <h3>${esc(r.title)}</h3>
-          <p class="pf-body">Texas State University Alumni Association · ${r.pages.length} pages</p>
-          <div class="pf-cta">${btn({ label: "Download PDF", url: r.pdf })}<button class="pf-btn ghost" type="button" data-lb="report" data-i="${i}">View pages</button></div>
-        </div>
-      </article>`).join("");
-    const F = A.final;
-    return `
-      ${heroSmall("Advanced Social Media", "Analytics", A.lead)}
-      ${sec("pf-light", `<p class="pf-eyebrow pf-rv">About This Page</p><div class="pf-intro pf-rv">${paras(A.about)}</div>`)}
-      ${sec("pf-dark", `<p class="pf-eyebrow pf-rv">The reports</p>${title("Analytics Reports", "Reports")}<div style="height:70px"></div>${reports}`)}
-      ${sec("pf-light", `<article class="pf-final pf-rv">${tape()}<span class="pf-kicker">Semester wrap-up</span><h3>${esc(F.title)}</h3><div class="pf-body">${paras(F.body)}</div><div class="pf-cta">${btn({ label: "Download PDF", url: F.pdf })}</div></article>`)}
-      ${contactBand()}`;
+    const A = PF.analytics, t = A.text || {};
+    const build = {
+      about: () => sec("pf-light", `<p class="pf-eyebrow pf-rv"${E("analytics.text.aboutEyebrow")}>${esc(t.aboutEyebrow)}</p><div class="pf-intro pf-rv">${paras(A.about, "analytics.about")}</div>`, "", "about"),
+      reports: () => {
+        const reports = list(A.reports).map((r, i) => {
+          const b = "analytics.reports." + i;
+          return `<article class="pf-report${i % 2 ? " flip" : ""}"${IT(b)}>
+            <div class="pf-fan pf-rv" data-lb="report" data-i="${i}" role="button" tabindex="0" aria-label="View ${esc(r.title)} pages">${list(r.pages).slice(0, 3).map((p, k) => `<img src="${url(p)}" alt="${esc(r.title)} page" loading="lazy"${IMG(b + ".pages." + k)}>`).join("")}</div>
+            <div class="pf-rv" style="--d:120ms">
+              <span class="pf-rnum">${pad2(i + 1)}</span>
+              <h3${E(b + ".title")}>${esc(r.title)}</h3>
+              <p class="pf-body">${esc(t.reportLine)} · ${list(r.pages).length} pages</p>
+              <div class="pf-cta">${r.pdf ? btn({ label: t.downloadButton || "Download PDF", url: r.pdf }) : ""}<button class="pf-btn ghost" type="button" data-lb="report" data-i="${i}">${esc(t.viewButton || "View pages")}</button></div>
+            </div>
+          </article>`;
+        }).join("");
+        return sec("pf-dark", `<p class="pf-eyebrow pf-rv"${E("analytics.text.reportsEyebrow")}>${esc(t.reportsEyebrow)}</p>${title(t.reportsTitle, t.reportsHighlight, "analytics.text.reportsTitle")}<div style="height:70px"></div><div${LS("analytics.reports")}>${reports}</div>`, "", "reports");
+      },
+      final: () => {
+        const F = A.final; if (!F) return "";
+        return sec("pf-light", `<article class="pf-final pf-rv"${IT("analytics.final")}>${tape()}<span class="pf-kicker"${E("analytics.text.finalKicker")}>${esc(t.finalKicker)}</span><h3${E("analytics.final.title")}>${esc(F.title)}</h3><div class="pf-body">${paras(F.body, "analytics.final.body")}</div><div class="pf-cta">${F.pdf ? btn({ label: t.downloadButton || "Download PDF", url: F.pdf }) : ""}</div></article>`, "", "final");
+      },
+      contact: contactBand,
+    };
+    return `${heroSmall(t, "analytics", A.lead, "analytics.lead")}${sections(A, ["about", "reports", "final", "contact"], build)}`;
   }
 
   /* ---------------------------------------------------------------- lightbox */
   const LB_SETS = {
-    about: () => PF.home.aboutPhotos.map(p => ({ src: p.src, cap: p.cap })),
-    alumni: () => PF.projects.alumni.filter(a => !a.video).map(a => ({ src: a.full || a.img, cap: a.title })),
-    design: i => PF.projects.designs[i].images.map(im => ({ src: im.src, cap: PF.projects.designs[i].title + " · " + im.cap })),
-    resume: () => [{ src: PF.resume.full, cap: PF.resume.updated }],
-    report: i => PF.analytics.reports[i].pages.map((p, k) => ({ src: p, cap: PF.analytics.reports[i].title + " · page " + (k + 1) })),
+    about: () => list(PF.home.aboutPhotos).map(p => ({ src: p.src, cap: p.cap })),
+    alumni: () => list(PF.projects.alumni).filter(a => !a.youtube).map(a => ({ src: a.full || a.img, cap: a.title })),
+    design: i => list(PF.projects.designs[i].images).map(im => ({ src: im.src, cap: PF.projects.designs[i].title + " · " + im.cap })),
+    resume: () => [{ src: PF.resume.full || PF.resume.img, cap: PF.resume.updated }],
+    report: i => list(PF.analytics.reports[i].pages).map((p, k) => ({ src: p, cap: PF.analytics.reports[i].title + " · page " + (k + 1) })),
   };
   let lb, lbList = [], lbAt = 0, lbReturn = null;
   function lightbox() {
@@ -311,10 +384,11 @@
       else if (e.target.closest(".lb-next")) showLB(lbAt + 1);
     });
   }
-  function openLB(list, i) {
+  function openLB(items, i) {
+    if (!items.length) return;
     if (!lb) lightbox();
-    lbList = list; lbReturn = D.activeElement;
-    lb.classList.toggle("single", list.length < 2);
+    lbList = items; lbReturn = D.activeElement;
+    lb.classList.toggle("single", items.length < 2);
     showLB(i || 0);
     lb.classList.add("open");
     $(".lb-close", lb).focus();
@@ -363,11 +437,11 @@
   }
 
   /* ---------------------------------------------------------------- behaviours */
-  let rendered = false, cleanups = [];
+  let rendered = false;
+  const cleanups = [];
   function on(target, type, fn, opts) { target.addEventListener(type, fn, opts); cleanups.push(() => target.removeEventListener(type, fn, opts)); }
 
   function hydrate(root) {
-    // reveal on scroll
     const io = new IntersectionObserver(es => es.forEach(e => {
       if (!e.isIntersecting) return;
       e.target.classList.add("pf-in");
@@ -375,40 +449,34 @@
       const n = e.target.querySelector("[data-count]");
       if (n) countUp(n);
     }), { threshold: 0.12, rootMargin: "0px 0px -40px 0px" });
-    $$(".pf-rv", root).forEach(el => io.observe(el));
+    $$(".pf-rv", root).forEach(el => { if (EDIT) el.classList.add("pf-in"); else io.observe(el); });
     cleanups.push(() => io.disconnect());
 
-    const vio = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { prepVideo(e.target); vio.unobserve(e.target); } }), { rootMargin: "900px 0px" });
-    $$("[data-yt]", root).forEach(f => { vio.observe(f); on(f, "pointerenter", () => prepVideo(f)); on(f, "focus", () => prepVideo(f)); });
-    cleanups.push(() => vio.disconnect());
+    if (!EDIT) wireVideos(root);
 
     navInk(root);
     heroFx(root);
     stack(root);
     sectionIndex(root);
+    if (EDIT) return; // in the editor, clicks belong to the editor (agent.js)
 
-    // clicks: lightbox, copy email, wipe links, back to top
     on(root, "click", e => {
-      const yt = e.target.closest("[data-yt], [data-yt-play]");
-      if (yt) {
-        const frame = yt.matches("[data-yt]") ? yt : $("[data-yt]", yt.closest(".pf-row"));
-        if (frame) { e.preventDefault(); playVideo(frame); }
-        return;
-      }
+      if (e.target.closest("[data-yt], [data-yt-play]")) return; // handled by wireVideos
       const lbEl = e.target.closest("[data-lb]");
       if (lbEl) {
         e.preventDefault();
         const set = lbEl.dataset.lb, i = +lbEl.dataset.i;
-        const list = LB_SETS[set](i);
-        openLB(list, set === "report" || set === "design" ? 0 : (set === "alumni" ? PF.projects.alumni.filter(a => !a.video).findIndex(a => a === PF.projects.alumni[i]) : i));
+        let start = i;
+        if (set === "report" || set === "design") start = 0;
+        if (set === "alumni") start = Math.max(0, list(PF.projects.alumni).filter(a => !a.youtube).indexOf(PF.projects.alumni[i]));
+        openLB(LB_SETS[set](i), start);
         return;
       }
       const cp = e.target.closest("[data-copy]");
       if (cp) {
         const text = cp.dataset.copy;
-        const done = () => toast("Email copied");
-        if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(done, () => { location.href = "mailto:" + text; });
-        else { location.href = "mailto:" + text; }
+        if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(() => toast("Email copied"), () => { location.href = "mailto:" + text; });
+        else location.href = "mailto:" + text;
         return;
       }
       const top = e.target.closest('a[href="#pf-top"]');
@@ -420,14 +488,37 @@
       }
     });
     on(root, "keydown", e => {
-      if ((e.key === "Enter" || e.key === " ") && e.target.matches('[role="button"][data-lb], [role="button"][data-yt]')) { e.preventDefault(); e.target.click(); }
+      if ((e.key === "Enter" || e.key === " ") && e.target.matches('[role="button"][data-lb]')) { e.preventDefault(); e.target.click(); }
     });
+  }
+
+  /* ---- every YouTube frame on the page (Studio or Classic): one tap plays it.
+     All players start loading right after the page finishes loading, hidden under their photos. */
+  function wireVideos(scope) {
+    if (EDIT || !scope) return;
+    const frames = $$("[data-yt]", scope).filter(f => !f._wired);
+    frames.forEach(f => {
+      f._wired = true;
+      f.addEventListener("click", e => { e.preventDefault(); playVideo(f); });
+      f.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); playVideo(f); } });
+    });
+    $$("[data-yt-play]", scope).filter(b => !b._wired).forEach(b => {
+      b._wired = true;
+      b.addEventListener("click", e => {
+        e.preventDefault();
+        const f = scope.querySelector(`[data-yt="${CSS.escape(b.dataset.ytPlay)}"]`);
+        if (f) { f.scrollIntoView({ behavior: calm() ? "auto" : "smooth", block: "center" }); playVideo(f); }
+      });
+    });
+    if (!frames.length) return;
+    const go = () => frames.forEach(f => prepVideo(f));
+    if (D.readyState === "complete") setTimeout(go, 50); else window.addEventListener("load", go, { once: true });
   }
 
   /* ---- YouTube in the taped frame.
      The player is loaded quietly (hidden under the photo) when the video scrolls near, so one click can start it.
      Browsers only allow sound-on playback from a click on the player itself; if one blocks it (Safari),
-     the video starts muted and YouTube shows its unmute button. Anything fails -> plain embed (old behaviour). */
+     the video starts muted and YouTube shows its unmute button. Anything fails -> plain embed. */
   let ytApi;
   function loadYT() {
     if (!ytApi) ytApi = new Promise((res, rej) => {
@@ -480,7 +571,7 @@
     frame.classList.remove("loading");
     const box = $(".pf-vframe", frame);
     const src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(frame.dataset.yt)}?autoplay=1&playsinline=1&rel=0&modestbranding=1`;
-    box.innerHTML = `<iframe src="${src}" title="${esc(frame.getAttribute("aria-label").replace(/^Play /, ""))}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>`;
+    box.innerHTML = `<iframe src="${src}" title="${esc(frame.getAttribute("aria-label") || "Video")}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>`;
     frame.classList.add("playing");
     frame.removeAttribute("role"); frame.removeAttribute("tabindex");
   }
@@ -514,7 +605,7 @@
   }
 
   function heroFx(root) {
-    const hero = $(".pf-hero", root); if (!hero) return;
+    const hero = $(".pf-hero", root); if (!hero || EDIT) return;
     const bg = $(".pf-hero-bg", hero), stackEl = $(".pf-stack", hero);
     let raf = 0;
     on(hero, "pointermove", e => {
@@ -546,18 +637,24 @@
     const cards = $$(".pf-pol", st);
     let order = cards.map((_, i) => i), timer = 0, paused = false;
     const place = () => order.forEach((ci, slot) => {
-      const s = SLOTS[slot] || SLOTS[SLOTS.length - 1], c = cards[ci];
+      const s = SLOTS[Math.min(slot, SLOTS.length - 1)], c = cards[ci];
       c.style.setProperty("--x", s.x); c.style.setProperty("--y", s.y); c.style.setProperty("--r", s.r);
       c.style.setProperty("--s", s.s); c.style.setProperty("--z", s.z); c.style.setProperty("--b", s.b);
     });
+    place();
+    if (EDIT) { // in the editor the photos fan out so each one can be clicked and replaced
+      cards.forEach((c, i) => { c.style.setProperty("--x", (i - (cards.length - 1) / 2) * 34 + "%"); c.style.setProperty("--s", .62); c.style.setProperty("--z", 10 - i); });
+      return;
+    }
     const next = () => {
+      if (cards.length < 2) return;
       const front = cards[order[0]];
       front.classList.add("lift");
       front.style.setProperty("--x", "70%"); front.style.setProperty("--y", "-6%"); front.style.setProperty("--r", "18deg");
       setTimeout(() => { front.classList.remove("lift"); order.push(order.shift()); place(); }, calm() ? 0 : 380);
     };
     const loop = () => { clearInterval(timer); if (!calm()) timer = setInterval(() => { if (!paused && !D.hidden) next(); }, 4200); };
-    place(); loop();
+    loop();
     on(st, "click", () => { next(); loop(); });
     on(st, "keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); next(); loop(); } });
     on(st, "mouseenter", () => { paused = true; });
@@ -585,9 +682,11 @@
     root.id = "pf"; root.className = "pf-keep";
     root.innerHTML = `<span id="pf-top"></span>${nav()}<main>${body()}</main>${footer()}`;
     D.body.insertBefore(root, D.body.firstChild);
-    const grain = D.createElement("div"); grain.className = "pf-grain pf-keep"; grain.setAttribute("aria-hidden", "true");
-    D.body.appendChild(grain);
-    makeWipe();
+    if (!EDIT) {
+      const grain = D.createElement("div"); grain.className = "pf-grain pf-keep"; grain.setAttribute("aria-hidden", "true");
+      D.body.appendChild(grain);
+      makeWipe();
+    }
     hydrate(root);
     rendered = true;
   }
@@ -598,6 +697,7 @@
     const box = D.createElement("div");
     box.id = "pf-settings"; box.className = "pf-keep";
     const seen = store.get("pf-seen", "");
+    const editRow = SITE.editPencil !== false ? `<a class="pf-toggle pf-editrow" href="${url("admin/index.html")}">Edit site <span aria-hidden="true">✎</span></a>` : "";
     box.innerHTML = `
       <div class="pf-panel" id="pf-panel" role="dialog" aria-label="Site settings">
         <div class="pf-ph"><b>Settings</b><small>Preview</small></div>
@@ -608,6 +708,7 @@
         </div>
         <span class="pf-lbl">Studio options</span>
         <button type="button" class="pf-toggle" role="switch" data-motion>Animations <span class="pf-switch"></span></button>
+        ${editRow}
         <p class="pf-foot">Saved in this browser only</p>
       </div>
       <button type="button" class="pf-gear" aria-label="Site settings" aria-expanded="false" aria-controls="pf-panel">${GEAR}${seen ? "" : '<span class="pf-dot"></span>'}</button>`;
@@ -628,15 +729,7 @@
     };
     gear.addEventListener("click", e => { e.stopPropagation(); toggle(!box.classList.contains("open")); });
     D.addEventListener("click", e => { if (!box.contains(e.target)) toggle(false); });
-    D.addEventListener("keydown", e => {
-      if (e.key !== "Escape") return;
-      if (lb && lb.classList.contains("open")) closeLB(); else toggle(false);
-    });
-    D.addEventListener("keydown", e => {
-      if (!lb || !lb.classList.contains("open")) return;
-      if (e.key === "ArrowLeft") showLB(lbAt - 1);
-      if (e.key === "ArrowRight") showLB(lbAt + 1);
-    });
+    D.addEventListener("keydown", e => { if (e.key === "Escape" && !(lb && lb.classList.contains("open"))) toggle(false); });
     $$(".pf-look", box).forEach(b => b.addEventListener("click", () => setLook(b.dataset.look, sync)));
     $("[data-motion]", box).addEventListener("click", () => {
       const next = H.getAttribute("data-pf-motion") === "off" ? "on" : "off";
@@ -648,19 +741,34 @@
   }
 
   function setLook(look, sync) {
-    if (look === H.getAttribute("data-pf")) return;
+    if (look === H.getAttribute("data-pf") || !LOOKS[look]) return;
     if (look === "studio") render();
     H.setAttribute("data-pf", look);
     store.set("pf-look", look);
     scrollTo(0, 0);
     if (look === "studio" && rendered) $$("#pf .pf-hero .pf-rv").forEach(el => { el.classList.remove("pf-in"); void el.offsetWidth; el.classList.add("pf-in"); });
-    if (look === "classic") setTimeout(() => window.dispatchEvent(new Event("resize")), 50); // let Colibri re-measure
-    sync();
+    if (look === "classic") { setTimeout(() => window.dispatchEvent(new Event("resize")), 50); wireVideos(D.getElementById("page-top")); } // let Colibri re-measure
+    if (sync) sync();
+  }
+
+  /* pencil in the Classic footer, next to the © line */
+  function classicPencil() {
+    if (EDIT || SITE.editPencil === false) return;
+    const cand = $$("#page-top p, #page-top span, #page-top div").filter(el => el.children.length < 4 && /©/.test(el.textContent) && el.textContent.length < 200);
+    const host = cand[cand.length - 1];
+    if (!host) return;
+    const a = D.createElement("a");
+    a.className = "pf-pencil pf-pencil-classic"; a.href = url("admin/index.html"); a.textContent = "✎";
+    a.setAttribute("aria-label", "Edit site"); a.title = "Edit site";
+    host.appendChild(a);
   }
 
   /* ---------------------------------------------------------------- boot */
-  settings();
-  if (H.getAttribute("data-pf") === "studio") render();
+  if (!EDIT && LOOKS.classic && LOOKS.studio && SITE.gear !== false) settings();
+  if (H.getAttribute("data-pf") === "studio" && (LOOKS.studio || EDIT)) render();
+  classicPencil();
+  if (H.getAttribute("data-pf") !== "studio") wireVideos(D.getElementById("page-top"));
   if (wipe) revealFromWipe(); else { H.removeAttribute("data-pf-wipe"); try { sessionStorage.removeItem("pf-wipe"); } catch (e) {} }
   window.addEventListener("pageshow", e => { if (e.persisted && wipe) wipe.classList.remove("cover", "out"); }); // back/forward cache
+  window.PFStudio = { page: PAGE, root: ROOT };
 })();
