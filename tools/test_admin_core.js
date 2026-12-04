@@ -38,4 +38,8 @@ var back = C.bytesFromB64(C.b64FromBytes(bytes)), same = back.length === bytes.l
 for (var k = 0; same && k < bytes.length; k++) if (back[k] !== bytes[k]) same = false;
 ok(same, "base64 round-trip of 70 KB binary (image upload path)");
 ok(C.slug("My Photo (1).JPEG") === "my-photo-1", "upload file names");
-print(fails ? fails + " FAILED" : "all passed");
+// empty lists get a properly shaped first item
+var L = C.emptyItem("projects.featured.2.links");
+ok(L && L.label && L.url === "https://", "first link in an empty list is a {label,url} button");
+ok(typeof C.emptyItem("projects.reflection") === "string", "first paragraph in an empty list is text");
+print(fails ? fails + " FAILED" : "all passed (incl. empty lists)");

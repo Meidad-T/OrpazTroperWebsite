@@ -63,6 +63,18 @@
     };
     return walk(o, 0);
   };
+  /* first item of an empty list: shape depends on what the list holds */
+  CORE.emptyItem = listPath => {
+    const k = String(listPath).split(".").pop();
+    return ({
+      links: { label: "View project", url: "https://" },
+      points: { title: "New point", text: "Write about it here." },
+      images: { src: "", cap: "Caption" },
+      photos: { src: "", cap: "Caption" }, aboutPhotos: { src: "", cap: "Caption" },
+      stats: { value: 0, label: "New stat" },
+      skills: { title: "New skill", text: "Write about it here." },
+    })[k] || "Write something here.";
+  };
   CORE.freshPoint = p => ({ ...CORE.clone(p), title: "New point", text: "Write about it here." });
   CORE.noun = listPath => {
     const k = String(listPath).split(".").pop();
@@ -199,7 +211,7 @@
     mediaURL: new Map(),     // site-relative path -> blob: URL
     page: "home", look: "studio",
     sel: null,               // { kind: 'studio', item, field } | { kind: 'classic', ... }
-    undo: [], redo: [], log: [],
+    undo: [], redo: [], log: [], ver: Date.now().toString(36),
     tab: "edit", width: "", scroll: 0, win: null, editingSnap: null,
   };
   const repoPath = f => (S.dir ? S.dir.replace(/\/+$/, "") + "/" : "") + f;
@@ -252,7 +264,16 @@
     const out = [];
     if (JSON.stringify(S.pf) !== JSON.stringify(CORE.parseDataFile(S.base.files[CONTENT].text, "PF").data)) out.push({ path: CONTENT, text: CORE.writeDataFile(S.pfHeader, "PF", S.pf) });
     if (JSON.stringify(S.cfg) !== JSON.stringify(baseConfig())) out.push({ path: CONFIG, text: CORE.writeDataFile(S.cfgHeader, "PF_SITE", S.cfg) });
-    S.classic.forEach((c, id) => { const t = serializeClassic(c.doc); if (t !== c.baseline) out.push({ path: pageDef(id).file, text: t }); });
+    // Classic pages: edited ones are re-serialized; when Studio data/settings changed, every page also gets a new
+    // ?v= on content.js / site-config.js so visitors' browsers fetch the new data instead of a cached copy.
+    const dataChanged = out.length > 0;
+    PAGES.forEach(pg => {
+      const c = S.classic.get(pg.id), baseText = S.base.files[pg.file].text;
+      const edited = c && serializeClassic(c.doc) !== c.baseline;
+      let t = edited ? serializeClassic(c.doc) : baseText;
+      if (dataChanged) t = t.replace(/((?:studio\/content|site-config)\.js)\?v=[\w-]+/g, "$1?v=" + S.ver);
+      if (edited || t !== baseText) out.push({ path: pg.file, text: t });
+    });
     const all = out.map(f => f.text).join("\n");
     S.media.forEach((blob, p) => { if (all.indexOf(p) > -1) out.push({ path: p, blob }); });
     return out;
@@ -427,8 +448,7 @@
     if (act === "add") {
       const arr = CORE.get(S.pf, path); if (!Array.isArray(arr)) return;
       checkpoint(`Studio · added ${CORE.noun(path)}`);
-      const tmpl = arr.length ? arr[arr.length - 1] : "New item";
-      arr.push(CORE.freshCopy(tmpl, CORE.noun(path)));
+      arr.push(arr.length ? CORE.freshCopy(arr[arr.length - 1], CORE.noun(path)) : CORE.emptyItem(path));
       refresh(); S.sel = { kind: "studio", item: path + "." + (arr.length - 1) }; S.tab = "edit"; renderPanel();
       return;
     }
@@ -884,6 +904,7 @@
     S.base.head = created.sha; S.base.tree = tree.sha;
     files.forEach(f => { if (!f.blob) S.base.files[f.path] = { sha: f.sha, text: f.text }; });
     S.classic.forEach((c, id) => { c.baseline = serializeClassic(c.doc); });
+    S.ver = Date.now().toString(36);
     files.forEach(f => { if (f.blob) S.media.delete(f.path); }); // already in the repo; blob URLs stay for this session's preview
     S.log = []; S.undo = []; S.redo = [];
     await idb.del("draft:" + S.gh.repo + "@" + S.gh.branch);

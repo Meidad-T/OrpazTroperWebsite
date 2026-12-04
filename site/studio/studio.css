@@ -641,3 +641,20 @@ html[data-pf-edit] #pf .pf-index { display: none; }
 #pf .pf-row.pf-row-wide + .pf-row-wide { margin-top: 110px; }
 @media (max-width: 980px) { #pf .pf-row.pf-row-wide { grid-template-columns: 1fr; } }
 @media (max-width: 760px) { .pf-cvid { grid-template-columns: 1fr; gap: 18px; } }
+
+/* ------------------------------------------------------------ row alignment (all screen sizes) */
+/* photo-on-the-right rows mirror the columns, so the photo keeps the narrow column and lines up with its text */
+#pf .pf-row.right { grid-template-columns: 1.2fr .8fr; }
+#pf .pf-report.flip { grid-template-columns: .9fr 1.1fr; }
+#pf .pf-row .pf-photo { width: 100%; max-width: 470px; justify-self: center; align-self: center; }
+#pf .pf-row > .pf-rv:not(.pf-photo) { align-self: center; }
+/* wide (landscape) videos: same taped frame as Project II, twice as wide */
+#pf .pf-row.pf-row-wide { grid-template-columns: 1.25fr .75fr; }
+#pf .pf-row.pf-row-wide .pf-photo.pf-wide { max-width: 760px; }
+#pf .pf-vframe.wide, [data-yt] .pf-vframe.wide { aspect-ratio: auto !important; height: 0 !important; padding-top: 56.25% !important; }
+@media (max-width: 980px) {
+  #pf .pf-row, #pf .pf-row.right, #pf .pf-row.pf-row-wide, #pf .pf-report, #pf .pf-report.flip { grid-template-columns: 1fr; gap: 34px; }
+  #pf .pf-row .pf-photo { max-width: 520px; }
+  #pf .pf-row.pf-row-wide .pf-photo.pf-wide { max-width: 100%; }
+}
+@media (max-width: 520px) { #pf .pf-row .pf-photo { rotate: 0deg !important; } #pf .pf-row + .pf-row { margin-top: 90px; } }

@@ -307,8 +307,8 @@
       },
       contact: contactBand,
     };
-    const order = list(P.sections).length ? P.sections : ["featured", "coursework", "txst", "media-design", "video", "contact"];
-    const NAMES = { featured: "Featured", coursework: "Coursework", txst: "TXST Projects", "media-design": "Media Design", video: "Video" };
+    const order = list(P.sections).length ? P.sections : ["featured", "coursework", "txst", "video", "media-design", "contact"];
+    const NAMES = { featured: "Featured", coursework: "Coursework", txst: "TXST Projects", video: "Video", "media-design": "Media Design" };
     const chips = order.filter(id => NAMES[id]).map(id => `<a href="#${id}">${NAMES[id]}</a>`).join("");
     return `
       ${heroSmall(t, "projects", P.lead, "projects.lead")}

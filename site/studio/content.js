@@ -514,8 +514,8 @@ window.PF = {
       "featured",
       "coursework",
       "txst",
-      "media-design",
       "video",
+      "media-design",
       "contact"
     ],
     "videos": [
